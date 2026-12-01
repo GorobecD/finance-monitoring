@@ -197,10 +197,15 @@ export default function Dashboard({ go }: { go: (p: PageId) => void }) {
 
       <Panel title="ФІНАНСОВА ПОДУШКА" className="span-3" accent="green" right={<button className="link" onClick={() => go("save")}>→</button>}>
         <div className="cushion">
-          <Ring pct={cush.pct} label={`${cush.months.toFixed(1)}`} sub={`з ${data.settings.cushionMonths} міс`} size={130} />
+          <Ring
+            pct={cush.needsGuess ? 0 : cush.pct}
+            label={cush.needsGuess ? "?" : `${cush.months.toFixed(1)}`}
+            sub={cush.needsGuess ? "вкажи витрати" : `з ${data.settings.cushionMonths} міс`}
+            size={130}
+          />
           <div className="cushion-info">
             <div>{fmt(cush.balance)}</div>
-            <div className="muted">ціль {cush.target > 0 ? fmt(cush.target) : "—"}</div>
+            <div className="muted">{cush.needsGuess ? "вкажи витрати → «Накопичення»" : `ціль ${fmt(cush.target)}`}</div>
           </div>
         </div>
       </Panel>

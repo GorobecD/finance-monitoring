@@ -11,6 +11,7 @@ export default function Savings() {
   const [potEdit, setPotEdit] = useState<Pot | "new" | null>(null);
   const [move, setMove] = useState<{ potId: string; out: boolean } | null>(null);
   const [hold, setHold] = useState<string | null>(null);
+  const [guess, setGuess] = useState(false);
   const goals = data.pots.filter((p) => !p.isCushion);
 
   const quick = (potId: string, out: boolean) => setMove({ potId, out });
@@ -19,17 +20,28 @@ export default function Savings() {
     <div className="grid">
       <Panel title="ФІНАНСОВА ПОДУШКА" className="span-12" accent="green">
         <div className="cushion-big">
-          <Ring pct={cush.pct} size={170} label={`${Math.round(cush.pct * 100)}%`} sub={`${cush.months.toFixed(1)} / ${data.settings.cushionMonths} міс`} />
+          <Ring
+            pct={cush.needsGuess ? 0 : cush.pct}
+            size={170}
+            label={cush.needsGuess ? "?" : `${Math.round(cush.pct * 100)}%`}
+            sub={cush.needsGuess ? "вкажи витрати" : `${cush.months.toFixed(1)} / ${data.settings.cushionMonths} міс`}
+          />
           <div className="stats-row">
             <Stat label="НАКОПИЧЕНО" value={fmt(cush.balance)} sub={holdingsText(cush.holdings)} tone="green" />
-            <Stat label="ЦІЛЬ" value={cush.target > 0 ? fmt(cush.target) : "—"} sub={`${data.settings.cushionMonths} × середні витрати`} tone="cyan" />
-            <Stat label="СЕРЕДНІ ВИТРАТИ / МІС" value={fmt(cush.avg)} sub={cush.avgIsGuess ? "орієнтовно, вказано вручну" : "за останні 3 міс з даними"} tone="magenta" />
+            <Stat label="ЦІЛЬ" value={cush.target > 0 ? fmt(cush.target) : "—"} sub={cush.needsGuess ? "невідомі місячні витрати" : `${data.settings.cushionMonths} × середні витрати`} tone="cyan" />
             <Stat
-              label="ЗАЛИШИЛОСЬ"
-              value={fmt(Math.max(0, cush.target - cush.balance))}
-              sub={cush.pct >= 1 ? "подушка повна ✓ — 20% тепер в інвестиції" : "пріоритет №1 для 20% із ЗП"}
-              tone="yellow"
+              label="СЕРЕДНІ ВИТРАТИ / МІС"
+              value={cush.needsGuess ? "—" : fmt(cush.avg)}
+              sub={cush.needsGuess ? "немає витрат у програмі" : cush.avgIsGuess ? "орієнтовно, вказано вручну" : "за останні 3 міс з даними"}
+              tone="magenta"
             />
+            {cush.needsGuess ? (
+              <Stat label="ЩО РОБИТИ" value="↓" sub="вкажи, скільки витрачаєш на місяць, — і порахую ціль" tone="yellow" />
+            ) : cush.balance > cush.target ? (
+              <Stat label="НАДЛИШОК" value={fmt(cush.balance - cush.target)} sub={`понад ціль (${cush.months.toFixed(1)} міс замість ${data.settings.cushionMonths}) — можна інвестувати`} tone="cyan" />
+            ) : (
+              <Stat label="ЗАЛИШИЛОСЬ" value={fmt(cush.target - cush.balance)} sub="пріоритет №1 для 20% із ЗП" tone="yellow" />
+            )}
           </div>
           {cush.pot && (
             <div className="col gap">
@@ -41,6 +53,9 @@ export default function Savings() {
               </button>
               <button className="btn ghost" onClick={() => setHold(cush.pot!.id)} title="Вказати, що вже лежить у подушці">
                 ✎ Що вже є
+              </button>
+              <button className={`btn ${cush.needsGuess ? "primary" : "ghost"}`} onClick={() => setGuess(true)} title="Скільки ти витрачаєш на місяць">
+                {cush.needsGuess ? "Вказати витрати" : "✎ Витрати/міс"}
               </button>
             </div>
           )}
@@ -106,6 +121,7 @@ export default function Savings() {
         )}
       </Panel>
       {potEdit && <PotModal pot={potEdit === "new" ? null : potEdit} onClose={() => setPotEdit(null)} />}
+      {guess && <GuessModal onClose={() => setGuess(false)} />}
       {hold && <HoldingsModal potId={hold} onClose={() => setHold(null)} />}
       {move && <MoveModal potId={move.potId} out={move.out} onClose={() => setMove(null)} />}
     </div>
@@ -179,6 +195,48 @@ function MoveModal({ potId, out, onClose }: { potId: string; out: boolean; onClo
   );
 }
 
+/** Monthly expenses: used for the cushion target until real expenses exist in the app. */
+function GuessModal({ onClose }: { onClose: () => void }) {
+  const { data, update } = useStore();
+  const info = cushionInfo(data);
+  const shown = data.settings.expenseGuess ? String(Math.round(toDisp(data.settings.expenseGuess))) : "";
+  const [v, setV] = useState(shown);
+  const months = data.settings.cushionMonths;
+  const x = num(v);
+  const bal = toDisp(info.balance);
+  const save = () => {
+    update((d) => void (d.settings.expenseGuess = x > 0 ? fromDisp(x) : undefined));
+    onClose();
+  };
+  return (
+    <Modal title="Скільки ти витрачаєш на місяць" onClose={onClose}>
+      <div className="form-grid">
+        <Field label={`Витрати на місяць, ${SYM[displayCur()]}`} wide>
+          <input autoFocus inputMode="decimal" value={v} onChange={(e) => setV(e.target.value)} onKeyDown={(e) => e.key === "Enter" && save()} placeholder="обов'язкові + звичайні" />
+        </Field>
+      </div>
+      {x > 0 && (
+        <div className="hold-total">
+          Ціль подушки ({months} міс): <b>{fmt(fromDisp(x * months))}</b>
+          <div className="muted small">
+            Твоя подушка {fmt(info.balance)} = {(bal / x).toFixed(1)} міс витрат
+            {bal > x * months ? ` · надлишок ${fmt(fromDisp(bal - x * months))}` : ` · бракує ${fmt(fromDisp(x * months - bal))}`}
+          </div>
+        </div>
+      )}
+      <div className="hint">Це лише стартова оцінка. Щойно в програмі з'являться реальні витрати за місяць, береться їхнє середнє, а це число більше не використовується.</div>
+      <div className="modal-actions">
+        <button className="btn ghost" onClick={onClose}>
+          Скасувати
+        </button>
+        <button className="btn primary" onClick={save} disabled={x <= 0}>
+          Зберегти
+        </button>
+      </div>
+    </Modal>
+  );
+}
+
 /** Enter / reconcile what the pot already holds, per currency. No account is debited. */
 function HoldingsModal({ potId, onClose }: { potId: string; onClose: () => void }) {
   const { data, update } = useStore();
@@ -223,7 +281,7 @@ function HoldingsModal({ potId, onClose }: { potId: string; onClose: () => void 
       </div>
       {showGuess && (
         <div className="form-grid" style={{ marginTop: 6 }}>
-          <Field label={`Орієнтовні витрати на місяць, ${SYM[displayCur()]} (необов'язково)`} wide>
+          <Field label={`Витрати на місяць, ${SYM[displayCur()]} ${cushionInfo(data).needsGuess ? "(потрібно, щоб порахувати ціль)" : "(орієнтовно)"}`} wide>
             <input inputMode="decimal" value={guess} onChange={(e) => setGuess(e.target.value)} placeholder="напр. 30000" />
           </Field>
         </div>

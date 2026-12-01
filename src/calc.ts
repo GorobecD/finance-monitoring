@@ -147,7 +147,7 @@ export function cushionInfo(d: Data) {
   const balance = pot ? potBalance(d, pot.id) : 0;
   const holdings = pot ? potHoldings(d, pot.id) : { UAH: 0, USD: 0, EUR: 0 };
   const months = avg > 0 ? balance / avg : 0;
-  return { pot, avg, avgIsGuess: real <= 0 && avg > 0, target, balance, holdings, months, pct: target > 0 ? Math.min(1, balance / target) : 0 };
+  return { pot, avg, needsGuess: avg <= 0, avgIsGuess: real <= 0 && avg > 0, target, balance, holdings, months, pct: target > 0 ? Math.min(1, balance / target) : 0 };
 }
 
 export function depositNow(dep: Deposit, today = todayStr()) {
