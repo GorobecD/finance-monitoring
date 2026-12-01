@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useStore } from "../store";
 import { Bar, DelBtn, Field, Modal, Panel, num } from "../ui";
-import { avgMonthlyExpense, fmt, monthStats, shiftMonth, uid } from "../calc";
+import { avgMonthlyExpense, fmt, monthStats, shiftMonth, uid, toDisp, fromDisp } from "../calc";
 import type { Bucket, Category } from "../types";
 import { catColor } from "../theme";
 
@@ -60,10 +60,12 @@ export default function Budgets() {
                     <input
                       className="b-input"
                       inputMode="decimal"
-                      placeholder={avg > 0 ? `~${Math.round(avg)}` : "ліміт"}
-                      defaultValue={lim || ""}
+                      placeholder={avg > 0 ? `~${Math.round(toDisp(avg))}` : "ліміт"}
+                      defaultValue={lim ? String(Math.round(toDisp(lim) * 100) / 100) : ""}
                       onBlur={(e) => {
-                        const v = num(e.target.value);
+                        const shown = lim ? String(Math.round(toDisp(lim) * 100) / 100) : "";
+                        if (e.target.value === shown) return; // unchanged: don't let rounding drift the stored UAH value
+                        const v = fromDisp(num(e.target.value));
                         update((d) => {
                           if (v > 0) d.budgets[c.id] = v;
                           else delete d.budgets[c.id];

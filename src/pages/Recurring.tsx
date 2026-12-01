@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useStore } from "../store";
 import { CurSelect, DelBtn, Empty, Field, Modal, Panel, Stat, num } from "../ui";
-import { fmt, monthFull, rateOf, toUAH, uid } from "../calc";
+import { fmt, monthFull, rateOf, toUAH, uid, displayCur } from "../calc";
 import { SOURCES } from "../TxModal";
 import type { Cur, Data, IncomeSource, Recurring as Rec } from "../types";
 import { fxEmit } from "../fx/engine";
@@ -115,7 +115,7 @@ function RecModal({ item, onClose }: { item: Rec | null; onClose: () => void }) 
   const [kind, setKind] = useState<Rec["kind"]>(item?.kind ?? "expense");
   const [name, setName] = useState(item?.name ?? "");
   const [amount, setAmount] = useState(item ? String(item.amount) : "");
-  const [currency, setCurrency] = useState<Cur>(item?.currency ?? "UAH");
+  const [currency, setCurrency] = useState<Cur>(item?.currency ?? displayCur());
   const [categoryId, setCategoryId] = useState(item?.categoryId ?? data.categories[0]?.id);
   const [source, setSource] = useState<IncomeSource>(item?.source ?? "salary");
   const [day, setDay] = useState(String(item?.day ?? 1));

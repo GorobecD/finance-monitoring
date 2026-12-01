@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useStore } from "../store";
 import { DelBtn, Empty, Panel } from "../ui";
-import { fmt, monthFull, monthStats, accOf } from "../calc";
+import { fmt, monthFull, monthStats, accOf, displayCur } from "../calc";
 import { SOURCES, TxModal } from "../TxModal";
 import type { Tx } from "../types";
 import { catColor, cssVar } from "../theme";
@@ -104,7 +104,7 @@ export default function Transactions() {
                       <span className={`tx-amt t-${t.type}`}>
                         {sign}
                         {fmt(Math.abs(t.amount), t.currency, t.currency === "UAH" ? 0 : 2)}
-                        {t.currency !== "UAH" && <small> ≈{fmt(Math.abs(t.uah))}</small>}
+                        {t.currency !== displayCur() && <small> ≈{fmt(Math.abs(t.uah))}</small>}
                       </span>
                       <span className="row-actions">
                         {t.type !== "move" && (

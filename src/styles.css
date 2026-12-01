@@ -372,3 +372,16 @@ tr:hover .row-actions, .tx-row:hover .row-actions, .cash-row:hover .row-actions 
 .fc-chip.late { border-color: var(--yellow); color: var(--yellow); }
 .hold-total { margin: 4px 0 10px; font-size: 15px; }
 .hold-total b { font-family: var(--head); color: var(--green); }
+
+/* ---------- display-currency switch ---------- */
+.cur-switch { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 7px; padding: 6px 11px; border: 1px solid var(--line); border-radius: var(--btn-r, 0);
+  color: var(--text); font: 700 12px var(--body); letter-spacing: .06em; transition: border-color .15s, background .15s, transform .15s; user-select: none; }
+.cur-switch:hover { border-color: var(--cyan); background: color-mix(in srgb, var(--cyan) 12%, transparent); }
+.cur-switch:active { transform: scale(.95); }
+.cur-switch .cs-ico { color: var(--cyan); font-size: 13px; transition: transform .35s; }
+.cur-switch:hover .cs-ico { transform: rotate(180deg); }
+.cur-switch .cs-cur { font-size: 15px; color: var(--yellow); }
+.cur-switch .cs-code { opacity: .75; }
+.hero-top { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.hero .cur-switch { color: #fff; background: rgba(0,0,0,.35); border-color: rgba(255,255,255,.3); backdrop-filter: blur(8px); text-shadow: none; }
+.hero .cur-switch .cs-cur { color: #ffd54a; }

@@ -1,5 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import type { Cur } from "./types";
+import { useStore } from "./store";
+import { CUR_ORDER, SYM, displayCur } from "./calc";
 
 export function Panel({
   title,
@@ -147,6 +149,24 @@ export function DelBtn({ onDelete }: { onDelete: () => void }) {
       onClick={() => (armed ? onDelete() : setArmed(true))}
     >
       {armed ? "ТОЧНО?" : "✕"}
+    </button>
+  );
+}
+
+/** Click to cycle the currency the whole app is shown in: ₴ -> $ -> €. */
+export function CurSwitch({ className = "" }: { className?: string }) {
+  const { update } = useStore();
+  const cur = displayCur();
+  const next = CUR_ORDER[(CUR_ORDER.indexOf(cur) + 1) % CUR_ORDER.length];
+  return (
+    <button
+      className={`cur-switch ${className}`}
+      onClick={() => update((d) => void (d.settings.displayCur = next))}
+      title={`Усі суми показано в ${cur}. Клік — перерахувати в ${next}`}
+    >
+      <span className="cs-ico">⇄</span>
+      <span className="cs-cur">{SYM[cur]}</span>
+      <span className="cs-code">{cur}</span>
     </button>
   );
 }

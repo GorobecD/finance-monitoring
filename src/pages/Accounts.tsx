@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useStore } from "../store";
 import { CurSelect, DelBtn, Empty, Field, Modal, Panel, Stat, num } from "../ui";
-import { accOf, accountBalance, fmt, freeBalance, rateOf, toUAH, todayStr, uid } from "../calc";
+import { accOf, accountBalance, fmt, freeBalance, rateOf, toUAH, todayStr, uid, displayCur } from "../calc";
 import type { Account, Cur } from "../types";
 import { fxEmit } from "../fx/engine";
 
@@ -71,7 +71,7 @@ export default function Accounts() {
                   </div>
                   <div className={`goal-amt ${bal < 0 ? "neg" : ""}`}>
                     {fmt(bal, a.currency, a.currency === "UAH" ? 0 : 2)}
-                    {a.currency !== "UAH" && <span className="muted"> ≈ {fmt(toUAH(bal, a.currency, r))}</span>}
+                    {a.currency !== displayCur() && <span className="muted"> ≈ {fmt(toUAH(bal, a.currency, r))}</span>}
                   </div>
                   <div className="goal-meta muted">
                     {KINDS[a.kind].label} · {n} операцій
@@ -112,7 +112,7 @@ function AccountModal({ item, onClose }: { item: Account | null; onClose: () => 
   const [name, setName] = useState(item?.name ?? "");
   const [kind, setKind] = useState<Account["kind"]>(item?.kind ?? "card");
   const [icon, setIcon] = useState(item?.icon ?? KINDS.card.icon);
-  const [currency, setCurrency] = useState<Cur>(item?.currency ?? "UAH");
+  const [currency, setCurrency] = useState<Cur>(item?.currency ?? displayCur());
   const [initial, setInitial] = useState(item ? String(item.initial) : "");
   const used = item ? data.txs.some((t) => accOf(data, t) === item.id || t.toAccountId === item.id) : false;
   const isLast = data.accounts.filter((a) => !a.archived).length <= 1;

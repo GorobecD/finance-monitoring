@@ -118,6 +118,7 @@ export interface Settings {
   rates: Rates;
   theme?: string;
   defaultAccount?: string;
+  displayCur?: Cur; // currency every total is shown in (data stays stored in UAH)
   expenseGuess?: number; // manual monthly expenses, used for the cushion target until real history exists
   fx?: boolean;
 }

@@ -3,7 +3,7 @@ import { useStore } from "../store";
 import { Field, Panel, num } from "../ui";
 import { dataLocation, defaultData, exportBackup, fetchNbuRates } from "../storage";
 import { fmt, todayStr } from "../calc";
-import type { Data } from "../types";
+import type { Cur, Data } from "../types";
 import { THEMES } from "../theme";
 import credits from "../photo-credits.json";
 
@@ -120,6 +120,13 @@ export default function Settings() {
         <div className="form-grid">
           <Field label="Подушка, місяців витрат">
             <input inputMode="numeric" defaultValue={s.cushionMonths} onBlur={(e) => update((d) => void (d.settings.cushionMonths = Math.max(1, num(e.target.value) || 6)))} />
+          </Field>
+          <Field label="Валюта відображення">
+            <select value={s.displayCur ?? "UAH"} onChange={(e) => update((d) => void (d.settings.displayCur = e.target.value as Cur))}>
+              <option value="UAH">₴ гривня</option>
+              <option value="USD">$ долар</option>
+              <option value="EUR">€ євро</option>
+            </select>
           </Field>
           <Field label="Рахунки та баланси">
             <span className="muted small">Початкові баланси задаються окремо для кожного рахунку на сторінці «Рахунки».</span>

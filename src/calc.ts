@@ -22,12 +22,33 @@ export const monthFull = (m: string) => MONTHS_FULL[Number(m.slice(5, 7)) - 1] +
 
 export const SYM: Record<Cur, string> = { UAH: "₴", USD: "$", EUR: "€" };
 
-export const fmt = (n: number, cur: Cur = "UAH", digits = 0) =>
-  new Intl.NumberFormat("uk-UA", { maximumFractionDigits: digits, minimumFractionDigits: digits }).format(
-    Math.abs(n) < 1e-9 ? 0 : n,
-  ) +
-  " " +
-  SYM[cur];
+/* ---- display currency: everything is stored in UAH, shown in the chosen currency ---- */
+let DISPLAY: Cur = "UAH";
+let DISPLAY_RATE = 1; // UAH per 1 unit of the display currency
+export const displayCur = () => DISPLAY;
+export function setDisplay(cur: Cur, rates: Rates) {
+  const r = cur === "UAH" ? 1 : rates[cur];
+  if (!r || r <= 0) {
+    DISPLAY = "UAH";
+    DISPLAY_RATE = 1;
+  } else {
+    DISPLAY = cur;
+    DISPLAY_RATE = r;
+  }
+}
+/** UAH value -> number in the display currency. */
+export const toDisp = (uah: number) => uah / DISPLAY_RATE;
+/** number typed in the display currency -> UAH. */
+export const fromDisp = (v: number) => v * DISPLAY_RATE;
+export const CUR_ORDER: Cur[] = ["UAH", "USD", "EUR"];
+
+/** fmt(n): n is a UAH value, shown in the display currency. fmt(n, cur): n is an amount in `cur`, shown as is. */
+export const fmt = (n: number, cur?: Cur, digits?: number) => {
+  const c: Cur = cur ?? DISPLAY;
+  const v = cur === undefined ? n / DISPLAY_RATE : n;
+  const d = digits ?? (c === "UAH" || Math.abs(v) >= 100 ? 0 : 2);
+  return new Intl.NumberFormat("uk-UA", { maximumFractionDigits: d, minimumFractionDigits: d }).format(Math.abs(v) < 1e-9 ? 0 : v) + " " + SYM[c];
+};
 
 export const rateOf = (cur: Cur, rates: Rates) => (cur === "UAH" ? 1 : rates[cur] || 0);
 export const toUAH = (amount: number, cur: Cur, rates: Rates) => amount * rateOf(cur, rates);
@@ -191,11 +212,20 @@ export function forecast(d: Data) {
   const recSpent = d.txs.filter((t) => t.type === "expense" && t.recurringId && t.date.startsWith(month)).reduce((a, t) => a + t.uah, 0);
   const flexSpent = s.expense - recSpent;
   const spentToday = d.txs.filter((t) => t.type === "expense" && !t.recurringId && t.date === today).reduce((a, t) => a + t.uah, 0);
-  const spentBeforeToday = flexSpent - spentToday;
   const remaining = cap - s.expense - pendOut; // what's still free to spend this month
   const daily = Math.max(0, (remaining + spentToday) / left); // allowance per day (today's spend counted against today)
   const todayLeft = daily - spentToday;
-  const pace = day > 1 ? spentBeforeToday / (day - 1) : flexSpent; // avg flexible spend per day so far
+  // pace = flexible spend per day. Only dated up to yesterday, and blended with the previous months' daily
+  // average while fewer than 7 days have passed (one or two days say nothing about the month).
+  const flexBefore = d.txs
+    .filter((t) => t.type === "expense" && !t.recurringId && t.date.startsWith(month) && t.date < today)
+    .reduce((a, t) => a + t.uah, 0);
+  const flexOf = (m: string) => d.txs.filter((t) => t.type === "expense" && !t.recurringId && t.date.startsWith(m)).reduce((a, t) => a + t.uah, 0);
+  const prevMonths = [1, 2, 3].map((i) => shiftMonth(month, -i)).filter((m) => flexOf(m) > 0);
+  const prevDaily = prevMonths.length ? prevMonths.reduce((a, m) => a + flexOf(m) / daysIn(m), 0) / prevMonths.length : daily;
+  const MIN_DAYS = 7;
+  const elapsed = day - 1;
+  const pace = (flexBefore + prevDaily * Math.max(0, MIN_DAYS - elapsed)) / Math.max(elapsed, MIN_DAYS);
   const projSpend = s.expense + pendOut + pace * Math.max(0, left - (spentToday > 0 ? 1 : 0));
   const free = freeBalance(d);
   const endBalance = free + pendIn - pendOut - pace * Math.max(0, left - (spentToday > 0 ? 1 : 0));

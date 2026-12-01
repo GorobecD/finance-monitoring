@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts";
 import { useStore } from "../store";
 import { Bar, CurSelect, DelBtn, Empty, Field, Modal, Panel, Stat, num } from "../ui";
-import { daysBetween, depositNow, fmt, portfolio, toUAH, todayStr, uid } from "../calc";
+import { daysBetween, depositNow, fmt, portfolio, toUAH, todayStr, uid, displayCur, toDisp } from "../calc";
 import { chartTheme } from "../theme";
 import { fxEmit } from "../fx/engine";
 import type { CashFx, Cur, Deposit, Stock } from "../types";
@@ -20,9 +20,9 @@ export default function Investments() {
   const pnl = pf.stocks - pf.stocksCost;
   const depIncome = data.deposits.reduce((a, d) => a + toUAH(depositNow(d).projected, d.currency, r), 0);
   const alloc = [
-    { name: "Депозити / ОВДП", value: Math.round(pf.deposits), color: ct.yellow },
-    { name: "Акції / ETF", value: Math.round(pf.stocks), color: ct.magenta },
-    { name: "Валюта", value: Math.round(pf.cash), color: ct.cyan },
+    { name: "Депозити / ОВДП", value: toDisp(pf.deposits), color: ct.yellow },
+    { name: "Акції / ETF", value: toDisp(pf.stocks), color: ct.magenta },
+    { name: "Валюта", value: toDisp(pf.cash), color: ct.cyan },
   ].filter((x) => x.value > 0);
 
   return (
@@ -44,7 +44,7 @@ export default function Investments() {
                     <Cell key={a.name} fill={a.color} />
                   ))}
                 </Pie>
-                <Tooltip {...ct.tip} formatter={(v) => fmt(Number(v))} />
+                <Tooltip {...ct.tip} formatter={(v) => fmt(Number(v), displayCur())} />
               </PieChart>
             </ResponsiveContainer>
           </div>
@@ -200,7 +200,7 @@ function DepositModal({ item, onClose }: { item: Deposit | null; onClose: () => 
     kind: item?.kind ?? "deposit",
     name: item?.name ?? "",
     amount: item ? String(item.amount) : "",
-    currency: (item?.currency ?? "UAH") as Cur,
+    currency: (item?.currency ?? displayCur()) as Cur,
     rate: item ? String(item.rate) : "",
     start: item?.start ?? todayStr(),
     end: item?.end ?? "",

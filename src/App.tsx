@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { getVersion } from "@tauri-apps/api/app";
 import { useStore } from "./store";
 import { fetchNbuRates } from "./storage";
-import { fmt, monthFull, portfolio, shiftMonth, curMonth, todayStr } from "./calc";
+import { fmt, monthFull, portfolio, shiftMonth, curMonth, todayStr, setDisplay, displayCur } from "./calc";
 import { TxModal } from "./TxModal";
 import Dashboard from "./pages/Dashboard";
 import Transactions from "./pages/Transactions";
@@ -15,6 +15,7 @@ import Settings from "./pages/Settings";
 import Accounts from "./pages/Accounts";
 import { Updater } from "./Updater";
 import { applyTheme, THEMES } from "./theme";
+import { CurSwitch } from "./ui";
 import { Fx } from "./fx/engine";
 import { THEME_FX } from "./fx/themes";
 
@@ -36,6 +37,7 @@ export type PageId = (typeof PAGES)[number][0];
 export default function App() {
   const { data, update, month, setMonth, saveState } = useStore();
   applyTheme(data.settings.theme); // before children render so charts read the right CSS vars
+  setDisplay(data.settings.displayCur ?? "UAH", data.settings.rates); // before children render: fmt() reads it
   const themeId = THEMES.some((t) => t.id === data.settings.theme) ? data.settings.theme! : "neon";
   const fxOn = data.settings.fx !== false;
   useEffect(() => {
@@ -130,6 +132,7 @@ export default function App() {
               ▶
             </button>
           </div>
+          <CurSwitch />
           <div className="rates" title={r.date ? `НБУ на ${r.date}` : "Курс не оновлено"}>
             <span>$ {r.USD.toFixed(2)}</span>
             <span>€ {r.EUR.toFixed(2)}</span>
@@ -155,7 +158,7 @@ export default function App() {
           </div>
         </header>
 
-        <div className="content" key={page}>
+        <div className="content" key={`${page}-${displayCur()}`}>
           {page === "dash" && <Dashboard go={setPage} />}
           {page === "tx" && <Transactions />}
           {page === "acc" && <Accounts />}

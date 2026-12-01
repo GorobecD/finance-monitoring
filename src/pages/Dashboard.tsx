@@ -1,6 +1,6 @@
 import { Bar as RBar, BarChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { useStore } from "../store";
-import { Bar, Panel, Ring, Stat, Empty } from "../ui";
+import { Bar, Panel, Ring, Stat, Empty, CurSwitch } from "../ui";
 import {
   cushionInfo,
   daysBetween,
@@ -15,11 +15,14 @@ import {
   todayStr,
   curMonth,
   forecast,
+  toDisp,
+  displayCur,
 } from "../calc";
 import type { PageId } from "../App";
 import { catColor, chartTheme } from "../theme";
 
-const kfmt = (v: number) => (Math.abs(v) >= 1000 ? `${Math.round(v / 1000)}k` : String(Math.round(v)));
+const kfmt = (x: number) => (Math.abs(x) >= 1000 ? `${Math.round((x / 1000) * 10) / 10}k` : String(Math.round(x)));
+const d2 = (uah: number) => Math.round(toDisp(uah) * 100) / 100; // chart values live in the display currency
 
 export default function Dashboard({ go }: { go: (p: PageId) => void }) {
   const { data, month } = useStore();
@@ -34,12 +37,12 @@ export default function Dashboard({ go }: { go: (p: PageId) => void }) {
   const history = Array.from({ length: 12 }, (_, i) => {
     const m = shiftMonth(month, i - 11);
     const ms = monthStats(data, m);
-    return { m: monthShort(m), Дохід: Math.round(ms.income), Витрати: Math.round(ms.expense) };
+    return { m: monthShort(m), Дохід: d2(ms.income), Витрати: d2(ms.expense) };
   });
 
   const catMap = Object.fromEntries(data.categories.map((c) => [c.id, c]));
   const pie = Object.entries(s.byCategory)
-    .map(([id, v]) => ({ name: catMap[id]?.name ?? "Інше", value: Math.round(v), color: catColor(catMap[id]?.color), icon: catMap[id]?.icon ?? "∗" }))
+    .map(([id, v]) => ({ name: catMap[id]?.name ?? "Інше", value: d2(v), color: catColor(catMap[id]?.color), icon: catMap[id]?.icon ?? "∗" }))
     .sort((a, b) => b.value - a.value);
 
   const savingsRate = s.income > 0 ? ((s.income - s.expense) / s.income) * 100 : 0;
@@ -79,7 +82,10 @@ export default function Dashboard({ go }: { go: (p: PageId) => void }) {
     <div className="grid dash">
       <section className="hero span-12">
         <div className="hero-inner">
-          <div className="hero-kicker">{monthFull(month)}</div>
+          <div className="hero-top">
+            <div className="hero-kicker">{monthFull(month)}</div>
+            <CurSwitch className="hero-cur" />
+          </div>
           <div className="hero-title">{fmt(pf.net)}</div>
           <div className="hero-sub">
             чистий капітал · вільні {fmt(pf.free)} · подушка {cush.months.toFixed(1)} з {data.settings.cushionMonths} міс
@@ -148,7 +154,7 @@ export default function Dashboard({ go }: { go: (p: PageId) => void }) {
               <CartesianGrid stroke={ct.grid} vertical={false} />
               <XAxis dataKey="m" tick={{ fill: ct.muted, fontSize: 11 }} axisLine={{ stroke: ct.line }} tickLine={false} />
               <YAxis tickFormatter={kfmt} tick={{ fill: ct.muted, fontSize: 11 }} axisLine={false} tickLine={false} width={40} />
-              <Tooltip {...tip} formatter={(v) => fmt(Number(v))} />
+              <Tooltip {...tip} formatter={(v) => fmt(Number(v), displayCur())} />
               <RBar dataKey="Дохід" fill={ct.green} radius={[2, 2, 0, 0]} />
               <RBar dataKey="Витрати" fill={ct.magenta} radius={[2, 2, 0, 0]} />
             </BarChart>
@@ -169,7 +175,7 @@ export default function Dashboard({ go }: { go: (p: PageId) => void }) {
                       <Cell key={p.name} fill={p.color} />
                     ))}
                   </Pie>
-                  <Tooltip {...tip} formatter={(v) => fmt(Number(v))} />
+                  <Tooltip {...tip} formatter={(v) => fmt(Number(v), displayCur())} />
                 </PieChart>
               </ResponsiveContainer>
             </div>
@@ -180,8 +186,8 @@ export default function Dashboard({ go }: { go: (p: PageId) => void }) {
                   <span className="lg-name">
                     {p.icon} {p.name}
                   </span>
-                  <span className="lg-val">{fmt(p.value)}</span>
-                  <span className="lg-pct muted">{Math.round((p.value / s.expense) * 100)}%</span>
+                  <span className="lg-val">{fmt(p.value, displayCur())}</span>
+                  <span className="lg-pct muted">{Math.round((p.value / (toDisp(s.expense) || 1)) * 100)}%</span>
                 </li>
               ))}
             </ul>

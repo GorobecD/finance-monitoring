@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useStore } from "../store";
 import { Bar, CurSelect, DelBtn, Empty, Field, Modal, Panel, Stat, num } from "../ui";
-import { daysBetween, debtLeft, fmt, portfolio, todayStr, uid } from "../calc";
+import { daysBetween, debtLeft, fmt, portfolio, todayStr, uid, displayCur } from "../calc";
 import type { Cur, Debt } from "../types";
 import { fxEmit } from "../fx/engine";
 
@@ -88,7 +88,7 @@ function DebtModal({ item, dir, onClose }: { item: Debt | null; dir: Debt["direc
   const { update } = useStore();
   const [person, setPerson] = useState(item?.person ?? "");
   const [amount, setAmount] = useState(item ? String(item.amount) : "");
-  const [currency, setCurrency] = useState<Cur>(item?.currency ?? "UAH");
+  const [currency, setCurrency] = useState<Cur>(item?.currency ?? displayCur());
   const [date, setDate] = useState(item?.date ?? todayStr());
   const [due, setDue] = useState(item?.due ?? "");
   const [note, setNote] = useState(item?.note ?? "");

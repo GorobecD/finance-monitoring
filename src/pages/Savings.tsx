@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useStore } from "../store";
 import { Bar, CurSelect, DelBtn, Empty, Field, Modal, Panel, Ring, Stat, num } from "../ui";
-import { cushionInfo, daysBetween, fmt, potBalance, potHoldings, rateOf, todayStr, uid } from "../calc";
+import { cushionInfo, daysBetween, fmt, potBalance, potHoldings, rateOf, todayStr, uid, toDisp, fromDisp, SYM, displayCur } from "../calc";
 import type { Cur, Pot } from "../types";
 import { fxEmit } from "../fx/engine";
 
@@ -126,7 +126,7 @@ function MoveModal({ potId, out, onClose }: { potId: string; out: boolean; onClo
   const pot = data.pots.find((p) => p.id === potId)!;
   const live = data.accounts.filter((a) => !a.archived);
   const [amount, setAmount] = useState("");
-  const [currency, setCurrency] = useState<Cur>("UAH");
+  const [currency, setCurrency] = useState<Cur>(displayCur());
   const [accountId, setAccountId] = useState(data.settings.defaultAccount ?? live[0]?.id);
   const have = potHoldings(data, potId)[currency];
   const rate = rateOf(currency, data.settings.rates);
@@ -185,7 +185,8 @@ function HoldingsModal({ potId, onClose }: { potId: string; onClose: () => void 
   const pot = data.pots.find((p) => p.id === potId)!;
   const now = potHoldings(data, potId);
   const [f, setF] = useState<Record<Cur, string>>({ UAH: String(now.UAH || ""), USD: String(now.USD || ""), EUR: String(now.EUR || "") });
-  const [guess, setGuess] = useState(data.settings.expenseGuess ? String(data.settings.expenseGuess) : "");
+  const guessShown = data.settings.expenseGuess ? String(Math.round(toDisp(data.settings.expenseGuess))) : "";
+  const [guess, setGuess] = useState(guessShown);
   const r = data.settings.rates;
   const total = num(f.UAH) + num(f.USD) * rateOf("USD", r) + num(f.EUR) * rateOf("EUR", r);
   const showGuess = !!pot.isCushion;
@@ -196,7 +197,7 @@ function HoldingsModal({ potId, onClose }: { potId: string; onClose: () => void 
       const init = { UAH: p.initial?.UAH ?? 0, USD: p.initial?.USD ?? 0, EUR: p.initial?.EUR ?? 0 };
       for (const c of ["UAH", "USD", "EUR"] as Cur[]) init[c] += num(f[c]) - now[c];
       p.initial = init;
-      if (showGuess) d.settings.expenseGuess = num(guess) || undefined;
+      if (showGuess && guess !== guessShown) d.settings.expenseGuess = fromDisp(num(guess)) || undefined;
     });
     onClose();
   };
@@ -222,7 +223,7 @@ function HoldingsModal({ potId, onClose }: { potId: string; onClose: () => void 
       </div>
       {showGuess && (
         <div className="form-grid" style={{ marginTop: 6 }}>
-          <Field label="Орієнтовні витрати на місяць, ₴ (необов'язково)" wide>
+          <Field label={`Орієнтовні витрати на місяць, ${SYM[displayCur()]} (необов'язково)`} wide>
             <input inputMode="decimal" value={guess} onChange={(e) => setGuess(e.target.value)} placeholder="напр. 30000" />
           </Field>
         </div>
@@ -247,13 +248,14 @@ function PotModal({ pot, onClose }: { pot: Pot | null; onClose: () => void }) {
   const { data, update } = useStore();
   const [name, setName] = useState(pot?.name ?? "");
   const [icon, setIcon] = useState(pot?.icon ?? "★");
-  const [target, setTarget] = useState(pot?.target ? String(pot.target) : "");
+  const targetShown = pot?.target ? String(Math.round(toDisp(pot.target))) : "";
+  const [target, setTarget] = useState(targetShown);
   const [deadline, setDeadline] = useState(pot?.deadline ?? "");
   const bal = pot ? potBalance(data, pot.id) : 0;
   const save = () => {
     if (!name.trim()) return;
     update((d) => {
-      const p: Pot = { ...pot, id: pot?.id ?? uid(), name: name.trim(), icon: icon || "★", target: num(target), deadline: deadline || undefined };
+      const p: Pot = { ...pot, id: pot?.id ?? uid(), name: name.trim(), icon: icon || "★", target: target === targetShown ? (pot?.target ?? 0) : fromDisp(num(target)), deadline: deadline || undefined };
       const i = d.pots.findIndex((x) => x.id === p.id);
       if (i >= 0) d.pots[i] = p;
       else d.pots.push(p);
@@ -269,7 +271,7 @@ function PotModal({ pot, onClose }: { pot: Pot | null; onClose: () => void }) {
         <Field label="Символ">
           <input value={icon} maxLength={2} onChange={(e) => setIcon(e.target.value)} />
         </Field>
-        <Field label="Цільова сума, ₴">
+        <Field label={`Цільова сума, ${SYM[displayCur()]}`}>
           <input inputMode="decimal" value={target} onChange={(e) => setTarget(e.target.value)} />
         </Field>
         <Field label="Дедлайн">

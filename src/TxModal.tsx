@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useStore } from "./store";
 import { Field, CurSelect, Modal, num } from "./ui";
 import type { Cur, IncomeSource, Tx } from "./types";
-import { cushionInfo, fmt, rateOf, todayStr, uid } from "./calc";
+import { cushionInfo, fmt, rateOf, todayStr, uid, displayCur } from "./calc";
 import { fxEmit } from "./fx/engine";
 
 export const SOURCES: Record<IncomeSource, string> = {
@@ -31,7 +31,7 @@ export function TxModal({
   const [mode, setMode] = useState<Mode>((edit?.type as Mode) ?? initMode);
   const [accountId, setAccountId] = useState(edit?.accountId ?? data.settings.defaultAccount ?? data.accounts[0]?.id);
   const [amount, setAmount] = useState(edit ? String(Math.abs(edit.amount)) : "");
-  const [currency, setCurrency] = useState<Cur>(edit?.currency ?? "UAH");
+  const [currency, setCurrency] = useState<Cur>(edit?.currency ?? displayCur());
   const [rate, setRate] = useState(
     edit && edit.currency !== "UAH" ? String(Math.abs(edit.uah / edit.amount)) : "",
   );
