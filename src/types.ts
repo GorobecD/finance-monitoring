@@ -57,6 +57,7 @@ export interface Pot {
   target: number; // UAH, 0 = no target
   deadline?: string;
   isCushion?: boolean;
+  initial?: Partial<Record<Cur, number>>; // opening holdings by currency (no account is debited)
 }
 
 export interface Deposit {
@@ -117,6 +118,7 @@ export interface Settings {
   rates: Rates;
   theme?: string;
   defaultAccount?: string;
+  expenseGuess?: number; // manual monthly expenses, used for the cushion target until real history exists
   fx?: boolean;
 }
 

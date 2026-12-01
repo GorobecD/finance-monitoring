@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { useStore } from "../store";
-import { Bar, DelBtn, Empty, Field, Modal, Panel, Ring, Stat, num } from "../ui";
-import { cushionInfo, daysBetween, fmt, potBalance, todayStr, uid } from "../calc";
-import type { Pot } from "../types";
+import { Bar, CurSelect, DelBtn, Empty, Field, Modal, Panel, Ring, Stat, num } from "../ui";
+import { cushionInfo, daysBetween, fmt, potBalance, potHoldings, rateOf, todayStr, uid } from "../calc";
+import type { Cur, Pot } from "../types";
 import { fxEmit } from "../fx/engine";
 
 export default function Savings() {
@@ -10,6 +10,7 @@ export default function Savings() {
   const cush = cushionInfo(data);
   const [potEdit, setPotEdit] = useState<Pot | "new" | null>(null);
   const [move, setMove] = useState<{ potId: string; out: boolean } | null>(null);
+  const [hold, setHold] = useState<string | null>(null);
   const goals = data.pots.filter((p) => !p.isCushion);
 
   const quick = (potId: string, out: boolean) => setMove({ potId, out });
@@ -20,9 +21,9 @@ export default function Savings() {
         <div className="cushion-big">
           <Ring pct={cush.pct} size={170} label={`${Math.round(cush.pct * 100)}%`} sub={`${cush.months.toFixed(1)} / ${data.settings.cushionMonths} міс`} />
           <div className="stats-row">
-            <Stat label="НАКОПИЧЕНО" value={fmt(cush.balance)} tone="green" />
+            <Stat label="НАКОПИЧЕНО" value={fmt(cush.balance)} sub={holdingsText(cush.holdings)} tone="green" />
             <Stat label="ЦІЛЬ" value={cush.target > 0 ? fmt(cush.target) : "—"} sub={`${data.settings.cushionMonths} × середні витрати`} tone="cyan" />
-            <Stat label="СЕРЕДНІ ВИТРАТИ / МІС" value={fmt(cush.avg)} sub="за останні 3 міс з даними" tone="magenta" />
+            <Stat label="СЕРЕДНІ ВИТРАТИ / МІС" value={fmt(cush.avg)} sub={cush.avgIsGuess ? "орієнтовно, вказано вручну" : "за останні 3 міс з даними"} tone="magenta" />
             <Stat
               label="ЗАЛИШИЛОСЬ"
               value={fmt(Math.max(0, cush.target - cush.balance))}
@@ -37,6 +38,9 @@ export default function Savings() {
               </button>
               <button className="btn ghost" onClick={() => quick(cush.pot!.id, true)}>
                 − Зняти
+              </button>
+              <button className="btn ghost" onClick={() => setHold(cush.pot!.id)} title="Вказати, що вже лежить у подушці">
+                ✎ Що вже є
               </button>
             </div>
           )}
@@ -102,31 +106,131 @@ export default function Savings() {
         )}
       </Panel>
       {potEdit && <PotModal pot={potEdit === "new" ? null : potEdit} onClose={() => setPotEdit(null)} />}
+      {hold && <HoldingsModal potId={hold} onClose={() => setHold(null)} />}
       {move && <MoveModal potId={move.potId} out={move.out} onClose={() => setMove(null)} />}
     </div>
   );
 }
 
+const holdingsText = (h: Record<Cur, number>) => {
+  const n = (v: number) => new Intl.NumberFormat("uk-UA", { maximumFractionDigits: 2 }).format(v);
+  const parts: string[] = [];
+  if (h.UAH) parts.push("₴" + n(h.UAH));
+  if (h.USD) parts.push("$" + n(h.USD));
+  if (h.EUR) parts.push("€" + n(h.EUR));
+  return h.USD || h.EUR ? parts.join(" · ") : undefined;
+};
+
 function MoveModal({ potId, out, onClose }: { potId: string; out: boolean; onClose: () => void }) {
   const { data, update } = useStore();
   const pot = data.pots.find((p) => p.id === potId)!;
+  const live = data.accounts.filter((a) => !a.archived);
   const [amount, setAmount] = useState("");
+  const [currency, setCurrency] = useState<Cur>("UAH");
+  const [accountId, setAccountId] = useState(data.settings.defaultAccount ?? live[0]?.id);
+  const have = potHoldings(data, potId)[currency];
+  const rate = rateOf(currency, data.settings.rates);
+  const v = num(amount);
+  const tooMuch = out && v > have + 1e-9;
+
   const save = () => {
-    const v = num(amount);
-    if (v <= 0) return;
+    if (v <= 0 || tooMuch) return;
     const sign = out ? -1 : 1;
-    update((d) => d.txs.push({ id: uid(), date: todayStr(), type: "transfer", amount: v * sign, currency: "UAH", uah: v * sign, potId }));
+    update((d) =>
+      d.txs.push({ id: uid(), date: todayStr(), type: "transfer", amount: v * sign, currency, uah: v * rate * sign, potId, accountId }),
+    );
     fxEmit("transfer");
     onClose();
   };
   return (
     <Modal title={`${out ? "Зняти з" : "Поповнити"}: ${pot.name}`} onClose={onClose}>
       <div className="form-grid">
-        <Field label="Сума, ₴" wide>
+        <Field label="Сума">
           <input autoFocus inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} onKeyDown={(e) => e.key === "Enter" && save()} />
         </Field>
+        <Field label="Валюта">
+          <CurSelect value={currency} onChange={setCurrency} />
+        </Field>
+        {live.length > 1 && (
+          <Field label={out ? "На рахунок" : "З рахунку"} wide>
+            <select value={accountId} onChange={(e) => setAccountId(e.target.value)}>
+              {live.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.icon} {a.name} · {a.currency}
+                </option>
+              ))}
+            </select>
+          </Field>
+        )}
       </div>
-      <div className="hint">{out ? "Гроші повернуться у вільні кошти." : "Сума спишеться з вільних коштів."}</div>
+      {currency !== "UAH" && v > 0 && <div className="hint">≈ {fmt(v * rate)} за курсом НБУ {rate.toFixed(2)}</div>}
+      {out && <div className="hint">У подушці зараз: {fmt(have, currency, currency === "UAH" ? 0 : 2)}</div>}
+      {tooMuch && <div className="hint neg">Більше, ніж є в подушці в цій валюті.</div>}
+      <div className="hint">{out ? "Гроші повернуться на обраний рахунок." : "Сума спишеться з обраного рахунку (вільних коштів)."}</div>
+      <div className="modal-actions">
+        <button className="btn ghost" onClick={onClose}>
+          Скасувати
+        </button>
+        <button className="btn primary" onClick={save} disabled={v <= 0 || tooMuch}>
+          Зберегти
+        </button>
+      </div>
+    </Modal>
+  );
+}
+
+/** Enter / reconcile what the pot already holds, per currency. No account is debited. */
+function HoldingsModal({ potId, onClose }: { potId: string; onClose: () => void }) {
+  const { data, update } = useStore();
+  const pot = data.pots.find((p) => p.id === potId)!;
+  const now = potHoldings(data, potId);
+  const [f, setF] = useState<Record<Cur, string>>({ UAH: String(now.UAH || ""), USD: String(now.USD || ""), EUR: String(now.EUR || "") });
+  const [guess, setGuess] = useState(data.settings.expenseGuess ? String(data.settings.expenseGuess) : "");
+  const r = data.settings.rates;
+  const total = num(f.UAH) + num(f.USD) * rateOf("USD", r) + num(f.EUR) * rateOf("EUR", r);
+  const showGuess = !!pot.isCushion;
+
+  const save = () => {
+    update((d) => {
+      const p = d.pots.find((x) => x.id === potId)!;
+      const init = { UAH: p.initial?.UAH ?? 0, USD: p.initial?.USD ?? 0, EUR: p.initial?.EUR ?? 0 };
+      for (const c of ["UAH", "USD", "EUR"] as Cur[]) init[c] += num(f[c]) - now[c];
+      p.initial = init;
+      if (showGuess) d.settings.expenseGuess = num(guess) || undefined;
+    });
+    onClose();
+  };
+  return (
+    <Modal title={`Що вже є: ${pot.name}`} onClose={onClose}>
+      <div className="form-grid three">
+        <Field label="₴ гривня">
+          <input autoFocus inputMode="decimal" value={f.UAH} onChange={(e) => setF({ ...f, UAH: e.target.value })} placeholder="0" />
+        </Field>
+        <Field label="$ долар">
+          <input inputMode="decimal" value={f.USD} onChange={(e) => setF({ ...f, USD: e.target.value })} placeholder="0" />
+        </Field>
+        <Field label="€ євро">
+          <input inputMode="decimal" value={f.EUR} onChange={(e) => setF({ ...f, EUR: e.target.value })} placeholder="0" />
+        </Field>
+      </div>
+      <div className="hold-total">
+        Разом: <b>{fmt(total)}</b>
+        <span className="muted small">
+          {" "}
+          · $ {r.USD.toFixed(2)} · € {r.EUR.toFixed(2)}
+        </span>
+      </div>
+      {showGuess && (
+        <div className="form-grid" style={{ marginTop: 6 }}>
+          <Field label="Орієнтовні витрати на місяць, ₴ (необов'язково)" wide>
+            <input inputMode="decimal" value={guess} onChange={(e) => setGuess(e.target.value)} placeholder="напр. 30000" />
+          </Field>
+        </div>
+      )}
+      <div className="hint">
+        Впиши, скільки <b>зараз реально є</b> в кожній валюті — це не списується з рахунків, просто фіксується склад.
+        {showGuess && " Орієнтовні витрати потрібні, щоб порахувати ціль подушки, поки в програмі немає історії витрат; потім береться реальне середнє."}
+      </div>
       <div className="modal-actions">
         <button className="btn ghost" onClick={onClose}>
           Скасувати
@@ -149,7 +253,7 @@ function PotModal({ pot, onClose }: { pot: Pot | null; onClose: () => void }) {
   const save = () => {
     if (!name.trim()) return;
     update((d) => {
-      const p: Pot = { id: pot?.id ?? uid(), name: name.trim(), icon: icon || "★", target: num(target), deadline: deadline || undefined };
+      const p: Pot = { ...pot, id: pot?.id ?? uid(), name: name.trim(), icon: icon || "★", target: num(target), deadline: deadline || undefined };
       const i = d.pots.findIndex((x) => x.id === p.id);
       if (i >= 0) d.pots[i] = p;
       else d.pots.push(p);

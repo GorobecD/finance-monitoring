@@ -370,3 +370,5 @@ tr:hover .row-actions, .tx-row:hover .row-actions, .cash-row:hover .row-actions 
 .tone-text-yellow { color: var(--yellow); } .tone-text-red { color: var(--red); }
 .acc-card.dim { opacity: .5; }
 .fc-chip.late { border-color: var(--yellow); color: var(--yellow); }
+.hold-total { margin: 4px 0 10px; font-size: 15px; }
+.hold-total b { font-family: var(--head); color: var(--green); }

@@ -91,8 +91,20 @@ export function freeBalance(d: Data) {
   return d.settings.startBalance + d.accounts.reduce((s, a) => s + toUAH(accountBalance(d, a), a.currency, r), 0);
 }
 
-export const potBalance = (d: Data, potId: string) =>
-  d.txs.filter((t) => t.type === "transfer" && t.potId === potId).reduce((a, t) => a + t.uah, 0);
+/** What a pot actually holds, per currency (opening balance + deposits - withdrawals). */
+export function potHoldings(d: Data, potId: string): Record<Cur, number> {
+  const pot = d.pots.find((p) => p.id === potId);
+  const h: Record<Cur, number> = { UAH: pot?.initial?.UAH ?? 0, USD: pot?.initial?.USD ?? 0, EUR: pot?.initial?.EUR ?? 0 };
+  for (const t of d.txs) if (t.type === "transfer" && t.potId === potId) h[t.currency] += t.amount;
+  return h;
+}
+
+/** Pot value in UAH: every currency valued at the current rate. */
+export function potBalance(d: Data, potId: string) {
+  const h = potHoldings(d, potId);
+  const r = d.settings.rates;
+  return h.UAH + h.USD * rateOf("USD", r) + h.EUR * rateOf("EUR", r);
+}
 
 /** Average monthly expense over last n months that have data, up to and including `month`. */
 export function avgMonthlyExpense(d: Data, month: string, n = 3) {
@@ -108,11 +120,13 @@ export function avgMonthlyExpense(d: Data, month: string, n = 3) {
 
 export function cushionInfo(d: Data) {
   const pot = d.pots.find((p) => p.isCushion);
-  const avg = avgMonthlyExpense(d, curMonth());
+  const real = avgMonthlyExpense(d, curMonth());
+  const avg = real > 0 ? real : d.settings.expenseGuess || 0;
   const target = avg * d.settings.cushionMonths;
   const balance = pot ? potBalance(d, pot.id) : 0;
+  const holdings = pot ? potHoldings(d, pot.id) : { UAH: 0, USD: 0, EUR: 0 };
   const months = avg > 0 ? balance / avg : 0;
-  return { pot, avg, target, balance, months, pct: target > 0 ? Math.min(1, balance / target) : 0 };
+  return { pot, avg, avgIsGuess: real <= 0 && avg > 0, target, balance, holdings, months, pct: target > 0 ? Math.min(1, balance / target) : 0 };
 }
 
 export function depositNow(dep: Deposit, today = todayStr()) {
